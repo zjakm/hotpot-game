@@ -327,16 +327,17 @@
       }
       function enterGuides(){ clearInterval(loadAnimation); clearTimeout(loadTimer); showGuide(0); }
       byId('skip-load').onclick=enterGuides;
-      const loadStart=performance.now(), minimumLoadMs=1650;
-      const loadingAssets=['loading-screen.png','guide-1.png','guide-2.png','guide-3.png','level1-screen.png','level2-screen-provided.png','level3-screen-provided.png','level3-screen-timed.png','level3-target-bar.png','level3-found-icon.png','success-screen.png','failure-screen-no-timer.png','tomato.png','bread.png','potato.png','greens.png','mushroom.png','broccoli-found.png','eggplant-found.png','found-icon.png','missing-icon.png','bread-missing.png','potato-missing.png','greens-missing.png','mushroom-missing.png','broccoli-missing.png'];
+      const loadStart=performance.now(), minimumLoadMs=1200, maxPreloadWaitMs=8000;
+      const loadingAssets=['loading-screen.png','guide-1.png','guide-2.png','guide-3.png'];
       let loadedCount=0, assetsReady=false, visualProgress=0;
       loadAnimation=setInterval(()=>{
-        const timeFloor=Math.min(92,(performance.now()-loadStart)/minimumLoadMs*92);
+        const elapsed=performance.now()-loadStart;
+        const timeFloor=Math.min(88,elapsed/minimumLoadMs*88);
         const assetProgress=loadedCount/loadingAssets.length*92;
         const target=Math.max(timeFloor,assetProgress);
         visualProgress=Math.min(target,visualProgress+Math.max(.45,(target-visualProgress)*.18));
         setLoadingPercent(visualProgress);
-        if(assetsReady && performance.now()-loadStart>=minimumLoadMs){
+        if((assetsReady && elapsed>=minimumLoadMs) || elapsed>=maxPreloadWaitMs){
           clearInterval(loadAnimation); setLoadingPercent(100);
           loadTimer=setTimeout(()=>{ if(byId('loading').classList.contains('active')) showGuide(0); },280);
         }
