@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ff174d" />
+  <title>火锅好料大搜查</title>
+  <style>
+    :root { font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color:#6e2413; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:#3c2021; }
+    button { font:inherit; border:0; cursor:pointer; }
+    .shell { position:relative; width:min(100vw, 46.18vh); height:auto; max-height:100dvh; aspect-ratio:375/812; overflow:hidden; background:#fff3cf; box-shadow:0 20px 70px #1a0c0c66; isolation:isolate; container-type:inline-size; }
+    .screen { position:absolute; inset:0; display:none; overflow:hidden; }
+    .screen.active { display:block; }
+    .safe-top { padding-top:env(safe-area-inset-top, 0px); }
+    .primary { color:white; background:linear-gradient(180deg,#ff755d,#f51e38); border-radius:40px; font-weight:1000; letter-spacing:1px; box-shadow:0 6px 0 #c91d37,0 12px 22px #c620393c; }
+    .load-screen { background:#fff5c8; }
+    .load-screen img { width:100%; height:100%; object-fit:cover; }
+    .load-progress { position:absolute; z-index:2; left:20%; top:59.5%; width:60%; height:2.5%; min-height:18px; border:3px solid #fff; border-radius:999px; background:#fff08e; box-shadow:0 0 10px #fff7c6, inset 0 1px 3px #eebf54; overflow:hidden; }
+    .load-progress-fill { height:100%; width:0%; border-radius:inherit; background:linear-gradient(90deg,#ff7837,#ffb33c 58%,#fff1a5); box-shadow:inset 0 1px 3px #fff8; transition:width .12s linear; }
+    .load-percent { position:absolute; inset:0; display:grid; place-items:center; color:#f56b00; font-weight:1000; font-size:clamp(10px,3.8vw,14px); line-height:1; white-space:nowrap; text-shadow:0 1px 2px #fff8; }
+    .load-skip { position:absolute; top:5%; right:5%; color:#7f5b28; background:#fff8e9cc; border-radius:20px; padding:7px 12px; font-size:12px; }
+    .guide { background:#8f654e; }
+    .guide-img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+    .guide-hit { position:absolute; z-index:3; background:transparent; border:0; border-radius:35px; }
+    .guide-hit:focus-visible { outline:3px solid #fff; }
+    .guide-hit.g1 { left:61%; top:68%; width:30%; height:9%; }
+    .guide-hit.g2 { left:56%; top:25%; width:35%; height:9%; }
+    .guide-hit.g3 { left:55%; top:41%; width:32%; height:8%; }
+    .failure-page { background:#f6e7ce; }
+    .failure-art { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+    .failure-back,.failure-retry { position:absolute; z-index:2; background:transparent; }
+    .failure-back { left:2%; top:5.5%; width:10%; height:5.5%; }
+    .failure-retry { left:18%; top:70%; width:64%; height:9%; border-radius:40px; }
+    .success-page { background:#f6e7ce; }
+    .success-art { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; }
+    .success-back,.success-next { position:absolute; z-index:10; background:transparent; appearance:none; padding:0; touch-action:manipulation; }
+    .success-back { left:2%; top:5.5%; width:10%; height:5.5%; }
+    /* The supplied success PNG is a translucent overlay; its CTA sits above the bottom tray. */
+    .success-next { left:8%; top:70%; width:84%; height:22%; border-radius:40px; }
+    .play { background:#fff0d0; }
+    .scene-img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+    .scene-mask { position:absolute; z-index:2; }
+    .status-overlay { top:17.5%; left:30%; width:43%; height:5.6%; border-radius:18px 18px 18px 18px; background:linear-gradient(90deg,#fff7d8,#fff); border:2px solid #ffd270; display:flex; align-items:center; justify-content:center; gap:7px; color:#f06a00; font-weight:1000; box-shadow:0 2px 0 #f1ad30; }
+    .timer-only { display:none; position:absolute; z-index:4; top:18.8%; left:56.8%; width:9.1%; height:2.3%; place-items:center; border-radius:3px; background:#fffaf0; color:#fa6500; font-weight:1000; font-size:clamp(12px,4.2cqw,16px); font-style:italic; line-height:1; white-space:nowrap; overflow:hidden; }
+    .stage-one-exact .status-overlay,.stage-one-exact .find-progress { display:none; }
+    .stage-one-exact .timer-only { display:grid; }
+    .stage-two-exact .status-overlay,.stage-two-exact .find-progress,.stage-three-exact .status-overlay,.stage-three-exact .find-progress { display:none !important; }
+    .stage-two-exact .timer-only { display:grid; left:58.5%; width:9%; border-radius:0; background:#fff; pointer-events:none; }
+    .stage-three-exact .timer-only { display:grid; top:18.8%; left:59.6%; width:8.5%; height:2.3%; border-radius:0; padding:0; background:transparent; font-size:clamp(12px,3.8cqw,14px); pointer-events:none; }
+    .stage-two-exact .target-tray,.stage-three-exact .target-tray { top:83.5%; left:4.5%; width:91%; height:9%; aspect-ratio:auto; }
+    .stage-three-exact .target-tray { top:84.9%; left:4.27%; width:91.47%; height:7.7%; display:block; padding:0; background:url('assets/level3-target-bar.png') center/100% 100% no-repeat; }
+    .stage-three-exact .target-tray::before { display:none; }
+    .stage-three-exact .target { position:absolute; top:40.6%; width:11.6cqw; height:11.6cqw; padding:0; transform:translate(-50%,-50%); background:transparent; }
+    .stage-three-exact .target:nth-child(1) { left:8.7%; }
+    .stage-three-exact .target:nth-child(2) { left:25.1%; }
+    .stage-three-exact .target:nth-child(3) { left:41.1%; }
+    .stage-three-exact .target:nth-child(4) { left:58%; }
+    .stage-three-exact .target:nth-child(5) { left:74.2%; }
+    .stage-three-exact .target:nth-child(6) { left:91%; }
+    .stage-label-only { display:none; position:absolute; z-index:4; top:18.8%; left:32%; width:17%; height:2.5%; place-items:center; border-radius:6px; background:#fffaf0; color:#fa6500; font-size:clamp(12px,4.5cqw,17px); font-weight:1000; line-height:1; white-space:nowrap; }
+    .stage-two-exact .stage-label-only,.stage-three-exact .stage-label-only { display:grid; }
+    .level-word { font-size:clamp(12px,4.5vw,17px); white-space:nowrap; }
+    .timer-word { font-size:clamp(12px,4.2cqw,16px); font-style:italic; }
+    .clock { font-size:17px; }
+    .back-hit,.music-hit { position:absolute; z-index:4; top:5.7%; height:6%; width:14%; background:transparent; }
+    .back-hit { left:2%; } .music-hit { right:2%; }
+    .find-progress { z-index:3; top:80.6%; left:31%; min-width:38%; text-align:center; color:#9b4318; background:#fff4d9ed; border:1px solid #ffcf73; border-radius:18px; padding:3px 9px; font-size:10px; font-weight:900; }
+    .target-tray { z-index:3; top:83.5%; left:13.5%; width:73%; height:auto; aspect-ratio:1090/279; display:flex; align-items:center; justify-content:space-between; padding:0 3%; background:url('assets/target-status-reference.png') center/100% 100% no-repeat; }
+    .target-tray::before { content:""; position:absolute; z-index:0; left:2.2%; right:2.2%; top:11%; bottom:11%; border-radius:9px; background:#fff; }
+    .target { z-index:1; width:min(50px,calc((100% - 18px) / var(--target-count, 4))); flex:0 0 auto; aspect-ratio:1; border-radius:50%; display:grid; place-items:center; overflow:hidden; position:relative; }
+    .target-bg { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:contain; }
+    .target-food { position:relative; z-index:1; width:70%; height:70%; object-fit:contain; }
+    .target-food.unfound { filter:grayscale(1); opacity:.82; }
+    .target .emoji { position:relative; z-index:1; font-size:clamp(18px,6.7cqw,25px); filter:grayscale(1); opacity:.72; }
+    .target.found .emoji { filter:none; opacity:1; }
+    .hotspot { z-index:1; position:absolute; width:12%; height:6.2%; transform:translate(-50%,-50%); background:transparent; border-radius:50%; }
+    .hotspot:focus-visible { outline:3px solid #fff; }
+    .preview-shade { position:absolute; z-index:5; inset:0; display:grid; place-items:center; background:#45252035; color:white; text-shadow:0 2px 8px #421a1a; font-size:23px; font-weight:1000; letter-spacing:1px; pointer-events:none; }
+    .toast { position:absolute; z-index:7; top:27%; left:50%; transform:translate(-50%,-10px); padding:10px 18px; color:#fff; background:#783126e8; border-radius:22px; font-size:14px; font-weight:900; opacity:0; transition:.18s; pointer-events:none; white-space:nowrap; }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+    .wrong-flash { position:absolute; z-index:6; inset:0; border:9px solid #ff444a; opacity:0; pointer-events:none; }
+    .wrong-flash.show { animation:flash .4s ease; }
+    @keyframes flash { 0%,100%{opacity:0} 35%{opacity:.7} }
+    .shade { position:absolute; z-index:10; inset:0; display:none; align-items:center; justify-content:center; padding:8%; background:#25100c88; }
+    .shade.open { display:flex; }
+    .dialog { width:100%; max-height:88%; overflow:auto; border:4px solid #ffd59a; border-radius:30px; padding:21px 18px 18px; text-align:center; color:#7c2c18; background:radial-gradient(circle at 85% 10%,#fff8d5,#ffe1d7 48%,#fff 100%); box-shadow:0 10px 40px #290e0c66; }
+    .dialog .mascot { font-size:46px; line-height:1.1; }
+    .dialog h2 { margin:6px 0 3px; color:#b42935; font-size:25px; font-weight:1000; }
+    .dialog p { margin:5px 0 12px; font-size:13px; }
+    .dialog .reward-box { margin:12px 0; padding:12px 9px; border-radius:18px; background:#fff9e9; border:1px solid #ffd18c; font-size:13px; font-weight:900; line-height:1.8; }
+    .dialog .btn-stack { display:grid; gap:9px; margin-top:13px; }
+    .dialog button { min-height:44px; border-radius:26px; font-size:15px; font-weight:1000; }
+    .dialog .secondary { background:#fff; color:#d7473f; border:2px solid #ffb17e; }
+    .dialog .primary { min-height:48px; }
+    .dialog .close-x { position:absolute; top:8%; right:8%; border-radius:50%; background:#fff8; color:#99402c; width:34px; min-height:34px; }
+    .small-muted { color:#a56b54; font-size:10px!important; }
+    .extra-choice { display:grid; gap:8px; margin-top:14px; }
+    .extra-choice button { min-height:40px; font-size:12px; background:#fff8e9; color:#95421f; border:1px solid #ffc578; border-radius:18px; }
+    .rules-list { text-align:left; font-size:12px!important; line-height:1.75; }
+    @media (min-width:600px) { .shell { border-radius:22px; } }
+  </style>
+</head>
+<body>
+  <main class="shell" id="app" aria-label="火锅好料大搜查小游戏">
+    <section class="screen load-screen active" id="loading">
+      <img src="assets/loading-screen.png" alt="正在准备今日寻鲜清单" />
+      <div class="load-progress" role="progressbar" aria-label="游戏加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="load-progress-fill" id="load-progress-fill"></div>
+        <span class="load-percent" id="load-percent">0%</span>
+      </div>
+      <button class="load-skip" id="skip-load">跳过</button>
+    </section>
+
+    <section class="screen guide" id="guide">
+      <img class="guide-img" id="guide-img" src="assets/guide-1.png" alt="游戏引导" />
+      <button class="guide-hit g1" id="guide-next-1" aria-label="下一步"></button>
+      <button class="guide-hit g2" id="guide-next-2" aria-label="下一步"></button>
+      <button class="guide-hit g3" id="guide-start" aria-label="开始游戏"></button>
+    </section>
+
+    <section class="screen play" id="play">
+      <img class="scene-img" id="scene-img" src="assets/level1-screen.png" alt="火锅食材铺关卡场景" />
+      <button class="back-hit" id="game-back" aria-label="返回"></button>
+      <button class="music-hit" id="music-toggle" aria-label="切换音乐"></button>
+      <div class="scene-mask status-overlay"><span class="level-word" id="level-word">第一关</span><span style="opacity:.35">|</span><span class="clock">⏱️</span><span class="timer-word" id="timer-word">20s</span></div>
+      <div class="stage-label-only" id="stage-label-only">第二关</div>
+      <div class="timer-only" id="timer-only-word" aria-label="剩余时间">20s</div>
+      <div class="scene-mask find-progress" id="find-progress">找到 0 / 4</div>
+      <div class="scene-mask target-tray" id="target-tray"></div>
+      <div id="hotspots"></div>
+      <div class="preview-shade" id="preview-shade">看好清单，马上开始</div>
+      <div class="toast" id="toast">找到啦！</div>
+      <div class="wrong-flash" id="wrong-flash"></div>
+      <div class="shade" id="dialog-shade"><div class="dialog" id="dialog"></div></div>
+    </section>
+
+    <section class="screen failure-page" id="failure">
+      <img class="failure-art" src="assets/failure-screen-no-timer.png" alt="闯关失败" />
+      <button class="failure-back" id="failure-back" aria-label="返回游戏引导"></button>
+      <button class="failure-retry" id="failure-retry" aria-label="再试一次"></button>
+    </section>
+
+    <section class="screen success-page" id="success">
+      <img class="success-art" src="assets/success-screen.png" alt="闯关成功" />
+      <button class="success-back" id="success-back" aria-label="返回游戏引导"></button>
+      <button class="success-next" id="success-next" aria-label="继续挑战"></button>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      const ASSET = 'assets/';
+      const stages = [
+        { name:'第一关', screen:'level1-screen.png', seconds:20, targets:['tomato','bread','potato','greens'] },
+        { name:'第二关', screen:'level2-screen-provided.png', seconds:20, targets:['tomato','bread','broccoli','greens','mushroom'] },
+        { name:'第三关', screen:'level3-screen-timed.png', seconds:20, targets:['tomato','broccoli','potato','greens','mushroom','eggplant'] }
+      ];
+      const items = {
+        tomato:{name:'番茄', icon:'tomato.png', missing:'tomato.png', pos:[31,55]},
+        bread:{name:'面包', icon:'bread.png', missing:'bread-missing.png', pos:[31,32]},
+        potato:{name:'土豆', icon:'potato.png', missing:'potato-missing.png', pos:[72,69]},
+        greens:{name:'青菜', icon:'greens.png', missing:'greens-missing.png', pos:[70,49]},
+        broccoli:{name:'西兰花', emoji:'🥦', missing:'broccoli-missing.png', foundIcon:'broccoli-found.png', pos:[51,36]},
+        mushroom:{name:'蘑菇', icon:'mushroom.png', missing:'mushroom-missing.png', pos:[31,47]},
+        eggplant:{name:'茄子', emoji:'🍆', foundIcon:'eggplant-found.png', pos:[30,75]},
+        carrot:{name:'胡萝卜', emoji:'🥕', pos:[51,76]},
+        sausage:{name:'火腿肠', emoji:'🌭', pos:[31,63]},
+        radish:{name:'萝卜', emoji:'🌸', pos:[52,62]},
+        fishball:{name:'鱼丸', emoji:'🍡', pos:[70,58]},
+        tofu:{name:'豆腐', emoji:'🟨', pos:[75,77]}
+      };
+      const stageRewards = [
+        '积分 +2　·　优惠券 ×1　·　抽奖机会 +2',
+        '积分 +4　·　优惠券 ×1　·　抽奖机会 +1',
+        '终极神秘礼包（演示奖励）'
+      ];
+      const hotspotNames = Object.keys(items);
+      const byId = id => document.getElementById(id);
+      const screens = [...document.querySelectorAll('.screen')];
+      let stageIndex = 0, found = new Set(), seconds = 20, elapsed = 0, tick = null, previewTimer = null, toastTimer = null, loadTimer = null, loadAnimation = null, sceneLoadToken = 0, chainActive = false, musicOn = true;
+      const dayKey = new Date().toLocaleDateString('en-CA');
+      const storageKey = `hotpot-game-${dayKey}`;
+      let daily = JSON.parse(localStorage.getItem(storageKey) || '{"free":5,"bonus":0,"points":0,"draws":0,"coupons":0}');
+      const save = () => localStorage.setItem(storageKey, JSON.stringify(daily));
+      const showScreen = name => { screens.forEach(s => s.classList.toggle('active', s.id === name)); };
+      const wordNumbers = ['第一关','第二关','第三关'];
+      let guideIndex=0;
+
+      function closeDialogs(){ byId('dialog-shade').classList.remove('open'); }
+      function showGuide(index=0){
+        clearInterval(tick); clearTimeout(previewTimer); chainActive=false; closeDialogs(); guideIndex=index;
+        byId('guide-img').src=ASSET+`guide-${index+1}.png`; showScreen('guide');
+      }
+      function returnToGuide(){ showGuide(0); }
+      function startChain(){
+        if (daily.bonus > 0) daily.bonus--; else if (daily.free > 0) daily.free--;
+        save(); stageIndex=0; chainActive=true; startStage();
+      }
+      function startStage(){
+        clearInterval(tick); clearTimeout(previewTimer); found=new Set(); elapsed=0;
+        closeDialogs();
+        const stage=stages[stageIndex];
+        seconds=stage.seconds;
+        const loadToken=++sceneLoadToken;
+        const sceneImg=byId('scene-img');
+        byId('play').classList.toggle('stage-one-exact',stageIndex===0);
+        byId('play').classList.toggle('stage-two-exact',stageIndex===1);
+        byId('play').classList.toggle('stage-three-exact',stageIndex===2);
+        byId('success').classList.remove('active');
+        sceneImg.style.visibility='hidden';
+        byId('level-word').textContent=stage.name;
+        byId('stage-label-only').textContent=stage.name;
+        updateTimerDisplay();
+        byId('find-progress').textContent=`找到 0 / ${stage.targets.length}`;
+        renderTargets(); renderHotspots();
+        byId('preview-shade').style.display=stageIndex===0?'none':'grid';
+        byId('preview-shade').textContent='看好清单，马上开始';
+        showScreen('play');
+        const beginPreview=()=>{
+          if(loadToken!==sceneLoadToken) return;
+          sceneImg.style.visibility='visible';
+          previewTimer=setTimeout(()=>{ byId('preview-shade').style.display='none'; runClock(); },2000);
+        };
+        sceneImg.onload=beginPreview;
+        sceneImg.onerror=beginPreview;
+        sceneImg.src=ASSET+stage.screen;
+      }
+      function renderTargets(){
+        const tray=byId('target-tray'); tray.innerHTML='';
+        tray.style.setProperty('--target-count',stages[stageIndex].targets.length);
+        stages[stageIndex].targets.forEach(id=>{
+          const item=items[id], el=document.createElement('div');
+          el.className='target'+(found.has(id)?' found':''); el.title=item.name; el.dataset.item=id;
+          if(stageIndex===2 && !found.has(id)){ tray.appendChild(el); return; }
+          const base=document.createElement('img'); base.className='target-bg'; base.src=ASSET+(found.has(id)?(stageIndex===2?'level3-found-icon.png':'found-icon.png'):'missing-icon.png'); base.alt=''; el.appendChild(base);
+          if(found.has(id) && item.foundIcon){ const img=document.createElement('img'); img.className='target-food'; img.src=ASSET+item.foundIcon; img.alt=item.name; el.appendChild(img); }
+          else if(item.icon){ const img=document.createElement('img'); img.className='target-food'+(!found.has(id)?' unfound':''); img.src=ASSET+(found.has(id)?item.icon:(item.missing||item.icon)); img.alt=item.name; el.appendChild(img); }
+          else if(item.missing && !found.has(id)){ const img=document.createElement('img'); img.className='target-food'; img.src=ASSET+item.missing; img.alt=item.name; el.appendChild(img); }
+          else { const span=document.createElement('span'); span.className='emoji'; span.textContent=item.emoji; el.appendChild(span); }
+          tray.appendChild(el);
+        });
+      }
+      function renderHotspots(){
+        const host=byId('hotspots'); host.innerHTML='';
+        hotspotNames.forEach(id=>{
+          const b=document.createElement('button'); b.type='button'; b.className='hotspot'; b.dataset.item=id; b.title=items[id].name;
+          b.style.left=items[id].pos[0]+'%'; b.style.top=items[id].pos[1]+'%';
+          b.addEventListener('click',()=>tapItem(id)); host.appendChild(b);
+        });
+      }
+      function runClock(){
+        tick=setInterval(()=>{
+          seconds--; elapsed++;
+          updateTimerDisplay();
+          if(seconds<=0){ seconds=0; clearInterval(tick); failStage(); }
+        },1000);
+      }
+      function updateTimerDisplay(){
+        [byId('timer-word'),byId('timer-only-word')].forEach(el=>{
+          el.textContent=seconds+'s';
+        });
+      }
+      function showToast(text){ const toast=byId('toast'); toast.textContent=text; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.classList.remove('show'),850); }
+      function tapItem(id){
+        if(!chainActive || byId('preview-shade').style.display!=='none' || byId('dialog-shade').classList.contains('open')) return;
+        const targets=stages[stageIndex].targets;
+        if(targets.includes(id)){
+          if(found.has(id)){ showToast('这份已经找到了'); return; }
+          found.add(id); renderTargets();
+          byId('find-progress').textContent=`找到 ${found.size} / ${targets.length}`;
+          showToast(`找到啦：${items[id].name}`);
+          if(found.size===targets.length){ clearInterval(tick); winStage(); }
+        } else wrongTap();
+      }
+      function wrongTap(){
+        if(!chainActive || byId('preview-shade').style.display!=='none' || byId('dialog-shade').classList.contains('open')) return;
+        seconds=Math.max(0,seconds-2); updateTimerDisplay();
+        const f=byId('wrong-flash'); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); showToast('再看看清单哦 · -2 秒');
+        if(seconds===0){ clearInterval(tick); failStage(); }
+      }
+      function grant(rewardIndex){
+        if(rewardIndex===0){ daily.points+=2; daily.coupons+=1; daily.draws+=2; }
+        else if(rewardIndex===1){ daily.points+=4; daily.coupons+=1; daily.draws+=1; }
+        else { daily.draws+=1; }
+        save();
+      }
+      function winStage(){
+        clearInterval(tick); chainActive=true; grant(stageIndex);
+        showScreen('success');
+      }
+      function failStage(){
+        clearInterval(tick); chainActive=false;
+        const base=found.size;
+        daily.points+=base; save();
+        showScreen('failure');
+      }
+
+      byId('guide-next-1').onclick=()=>showGuide(1);
+      byId('guide-next-2').onclick=()=>showGuide(2);
+      byId('guide-start').onclick=startChain;
+      byId('failure-back').onclick=returnToGuide;
+      byId('failure-retry').onclick=startChain;
+      byId('success-back').onclick=returnToGuide;
+      byId('success-next').onclick=()=>{
+        clearInterval(tick);
+        byId('success').classList.remove('active');
+        if(stageIndex<2){ stageIndex+=1; chainActive=true; startStage(); }
+        else returnToGuide();
+      };
+      byId('game-back').onclick=()=>{
+        clearInterval(tick); clearTimeout(previewTimer); chainActive=false;
+        byId('dialog').innerHTML='<div class="mascot">👋</div><h2>结束本次闯关？</h2><p>已获得的奖励会保留，下次从第一关开始。</p><div class="btn-stack"><button class="primary" id="back-home-confirm">结束并返回</button><button class="secondary" id="back-stay">继续寻找</button></div>';
+        byId('dialog-shade').classList.add('open');
+        byId('back-home-confirm').onclick=returnToGuide;
+        byId('back-stay').onclick=()=>{ byId('dialog-shade').classList.remove('open'); chainActive=true; runClock(); };
+      };
+      byId('music-toggle').onclick=()=>{ musicOn=!musicOn; showToast(musicOn?'音乐已开启':'音乐已关闭'); };
+      byId('play').addEventListener('click',e=>{ if(e.target===byId('scene-img')) wrongTap(); });
+      function setLoadingPercent(value){
+        const percent=Math.max(0,Math.min(100,Math.round(value)));
+        byId('load-progress-fill').style.width=percent+'%';
+        byId('load-percent').textContent=percent+'%';
+        document.querySelector('.load-progress').setAttribute('aria-valuenow',String(percent));
+      }
+      function enterGuides(){ clearInterval(loadAnimation); clearTimeout(loadTimer); showGuide(0); }
+      byId('skip-load').onclick=enterGuides;
+      const loadStart=performance.now(), minimumLoadMs=1650;
+      const loadingAssets=['loading-screen.png','guide-1.png','guide-2.png','guide-3.png','level1-screen.png','level2-screen-provided.png','level3-screen-provided.png','level3-screen-timed.png','level3-target-bar.png','level3-found-icon.png','success-screen.png','failure-screen-no-timer.png','tomato.png','bread.png','potato.png','greens.png','mushroom.png','broccoli-found.png','eggplant-found.png','found-icon.png','missing-icon.png','bread-missing.png','potato-missing.png','greens-missing.png','mushroom-missing.png','broccoli-missing.png'];
+      let loadedCount=0, assetsReady=false, visualProgress=0;
+      loadAnimation=setInterval(()=>{
+        const timeFloor=Math.min(92,(performance.now()-loadStart)/minimumLoadMs*92);
+        const assetProgress=loadedCount/loadingAssets.length*92;
+        const target=Math.max(timeFloor,assetProgress);
+        visualProgress=Math.min(target,visualProgress+Math.max(.45,(target-visualProgress)*.18));
+        setLoadingPercent(visualProgress);
+        if(assetsReady && performance.now()-loadStart>=minimumLoadMs){
+          clearInterval(loadAnimation); setLoadingPercent(100);
+          loadTimer=setTimeout(()=>{ if(byId('loading').classList.contains('active')) showGuide(0); },280);
+        }
+      },40);
+      Promise.all(loadingAssets.map(file=>new Promise(resolve=>{
+        const img=new Image();
+        const done=()=>{ loadedCount++; resolve(); };
+        img.onload=done; img.onerror=done; img.src=ASSET+file;
+      }))).then(()=>{ assetsReady=true; });
+    })();
+  </script>
+</body>
+</html>
